@@ -58,7 +58,7 @@ def check_sample_boundary(
     返回 dict: {"pass": bool, "cross_rows": int, "total_rows": int, ...}
     违反约束时 raise RuntimeError。
     """
-    sample_unit = info_perm.get("sample_unit", "unrestricted")
+    sample_unit = getattr(info_perm, "sample_unit", "unrestricted")
     if sample_unit != "single":
         return None
 

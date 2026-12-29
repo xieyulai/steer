@@ -3643,7 +3643,7 @@ class ExperimentBase:
         # G-样本边界：校验训练流水线是否保持合同声明的样本独立性
         if learner is not None and train_loader is not None and workspace is not None and cfg is not None:
             _sb_perm = _load_info_perm_or_none(repo_root)
-            if _sb_perm is not None and _sb_perm.get("sample_unit") == "single":
+            if _sb_perm is not None and getattr(_sb_perm, "sample_unit", "unrestricted") == "single":
                 from scripts.lib.sample_boundary import check_sample_boundary
                 _sb_device = next(learner.parameters()).device
                 check_sample_boundary(

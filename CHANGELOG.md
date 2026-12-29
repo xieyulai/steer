@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.1] - 2026-12-29
+
+### Fixed
+
+- fix(sample-boundary): 修复 sample_unit 守门四处缺陷——_ALLOWED_KEYS 缺键、InfoPerm 缺字段、experiment.py 对 frozen dataclass 误用 .get()、sample_boundary.py 同理
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

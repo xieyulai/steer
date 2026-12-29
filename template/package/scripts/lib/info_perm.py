@@ -35,6 +35,7 @@ DEFAULT_SWITCH = "_official_path_enabled"
 _ALLOWED_KEYS = frozenset({
     "enforce", "official_path", "official_path_impl", "official_path_switch",
     "eval_only_assets", "eval_only_readers", "train_batch_keys", "strict_no_train_files",
+    "sample_unit",
 })
 _FALSY = ("0", "false", "no", "off")
 
@@ -67,6 +68,7 @@ class InfoPerm:
     eval_only_readers: tuple[str, ...]
     train_batch_keys: tuple[str, ...] | None
     strict_no_train_files: bool
+    sample_unit: str
 
 
 @dataclass(frozen=True)
@@ -147,6 +149,7 @@ def load_info_perm(repo_root: str | os.PathLike) -> InfoPerm | None:
         eval_only_readers=_str_tuple(raw.get("eval_only_readers", DEFAULT_READERS), "eval_only_readers"),
         train_batch_keys=None if keys is None else _str_tuple(keys, "train_batch_keys"),
         strict_no_train_files=strict,
+        sample_unit=raw.get("sample_unit", "unrestricted"),
     )
 
 
