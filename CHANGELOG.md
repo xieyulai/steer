@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-29
+
+### Added
+
+- feat(sample-boundary): 样本边界守门——训练前校验流水线是否保持合同声明的样本独立性（`INFO_PERM["sample_unit"] == "single"` 时启用；默认 `unrestricted`，对已有项目无影响）
+- `scripts/lib/sample_boundary.py`: 样本边界校验核心模块
+- `contract/runtime.py`: `INFO_PERM` 新增 `sample_unit` 键
+- `experiment.py`: `preflight_check` 接受 `train_loader`/`workspace` 参数，合同声明单样本时自动校验
+- `train.py`: 向 `preflight_check` 传递数据加载器和工作区实例
+- `scripts/init_info_perm.py`: 立项落表支持 `--sample-unit` 参数
+
+
 ## [4.2.0] - 2026-11-18
 
 ### Added

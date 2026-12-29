@@ -3623,6 +3623,8 @@ class ExperimentBase:
         label: str = "Pre-flight",
         cfg: dict[str, Any] | None = None,
         train_batch: Any = None,
+        train_loader: Any = None,
+        workspace: Any = None,
     ) -> float:
         _pf = os.environ.get("NN_PREFLIGHT", "1").strip().lower()
         if _pf in ("0", "false", "no", "off"):
@@ -3637,6 +3639,23 @@ class ExperimentBase:
         _guard_results_tsv_header(repo_root, self)
         _guard_scenario_id(repo_root, cfg, contract=self)
         print(f"[{label}] 静态守门 OK", file=sys.stderr, flush=True)
+
+        # G-样本边界：校验训练流水线是否保持合同声明的样本独立性
+        if learner is not None and train_loader is not None and workspace is not None and cfg is not None:
+            _sb_perm = _load_info_perm_or_none(repo_root)
+            if _sb_perm is not None and _sb_perm.get("sample_unit") == "single":
+                from scripts.lib.sample_boundary import check_sample_boundary
+                _sb_device = next(learner.parameters()).device
+                check_sample_boundary(
+                    info_perm=_sb_perm,
+                    train_loader=train_loader,
+                    learner=learner,
+                    cfg=cfg,
+                    workspace=workspace,
+                    device=_sb_device,
+                    repo_root=repo_root,
+                    label=label,
+                )
 
         write_train_pid(repo_root)
         print(f"[{label}] PID 文件已写入 saved/.train_pid", file=sys.stderr, flush=True)

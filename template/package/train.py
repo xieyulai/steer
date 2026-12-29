@@ -275,6 +275,8 @@ def main() -> None:
         learner, lambda: {"total": loss_pf}, grad_clip=gc_pf, finalize_fn=_preflight_finalize,
         cfg=cfg,
         train_batch=(data_pf, target_pf),  # G-信息权限：首 batch 对 INFO_PERM["train_batch_keys"]
+        train_loader=train_loader,         # G-样本边界：校验样本独立性需要完整数据加载器
+        workspace=ws,                      # G-样本边界：校验样本独立性需要工作区实例
     )
 
     experiment = os.environ.get("NN_EXPERIMENT", "").strip() or "run"

@@ -41,4 +41,5 @@ INFO_PERM = {
     "eval_only_readers": ("contract/test.py",),          # 允许打开只评资产的文件（仓根相对路径）
     "train_batch_keys": None,             # 训练首 batch 键白名单（dict 键 / tuple 项数）；None 不校
     "strict_no_train_files": False,       # D2 TRAIN 为「无数据文件」时置 True：工作区不得读任何数据文件
+    "sample_unit": "unrestricted",     # unrestricted 不限制 | single 要求每个样本的模型输入只来自它自身
 }

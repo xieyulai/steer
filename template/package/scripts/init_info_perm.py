@@ -57,6 +57,8 @@ def render_literal(a: argparse.Namespace) -> str:
         "             # 训练首 batch 键白名单（dict 键 / tuple 项数）；None 不校\n"
         f"    \"strict_no_train_files\": {strict},"
         "       # D2 TRAIN 为「无数据文件」时置 True：工作区不得读任何数据文件\n"
+        f"    \"sample_unit\": \"{a.sample_unit}\","
+        "     # unrestricted 不限制 | single 要求每个样本的模型输入只来自它自身\n"
         "}\n"
     )
 
@@ -82,6 +84,7 @@ def render_block(a: argparse.Namespace) -> str:
         f"OFFICIAL_PATH: {official}\n"
         f"OTHER_RULES: {rules}\n"
         f"ENFORCE: {a.enforce}\n"
+        f"SAMPLE_UNIT: {a.sample_unit}\n"
         "<!-- /INFO_PERM -->"
     )
 
@@ -218,6 +221,7 @@ def _write_parser(p: argparse.ArgumentParser) -> argparse.ArgumentParser:
     p.add_argument("--other-rules", default="均无", help="问③：均无 / 以；分隔的逐条规则")
     p.add_argument("--train-batch-keys", action="append", default=[], help="训练 batch 键白名单，可重复")
     p.add_argument("--enforce", default="yes", help="yes / no（T1 常见可试 data-loss 开→no，关→yes；立项默认 yes）")
+    p.add_argument("--sample-unit", default="unrestricted", help="样本独立性：unrestricted 不限制 / single 要求每个样本的模型输入只来自它自身")
     p.add_argument("--dry-run", action="store_true")
     return p
 
