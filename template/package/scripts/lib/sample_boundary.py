@@ -185,9 +185,14 @@ def _run_forward_capture(
     device: torch.device,
     recorder: _HookRecorder,
     seed: int,
-) -> torch.Tensor:
-    """固定随机种子跑一遍前向，通过钩子记录进入模型的实际输入。"""
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """固定随机种子跑一遍前向，记录模型输入（钩子）和输出（logits）。
+
+    同时捕获输入和输出，可检测发生在模型内部的跨样本操作
+    （如 embedding 空间混合），此类操作不改变输入但改变输出。
+    """
     recorder.clear()
+    outputs: list[torch.Tensor] = []
     m = copy.deepcopy(model).to(device)
     m.train()
     recorder.install(m)
@@ -215,7 +220,7 @@ def _run_forward_capture(
             x, y = x.to(device), y.to(device)
             if use_cutmix and batch_aug is not None:
                 x_m, _, _, _ = batch_aug(x, y)
-                m(x_m)
+                outputs.append(m(x_m).detach().cpu())
             elif use_mixup:
                 beta = torch.distributions.Beta(
                     torch.tensor(mixup_a, device=device),
@@ -223,12 +228,12 @@ def _run_forward_capture(
                 )
                 lam = float(beta.sample())
                 perm = torch.randperm(x.size(0), device=device)
-                m(lam * x + (1.0 - lam) * x[perm])
+                outputs.append(m(lam * x + (1.0 - lam) * x[perm]).detach().cpu())
             else:
-                m(x)
+                outputs.append(m(x).detach().cpu())
 
     recorder.remove()
-    return recorder.cat()
+    return recorder.cat(), torch.cat(outputs, dim=0)
 
 
 def _run_probe(
@@ -264,35 +269,53 @@ def _run_probe(
     rec = _HookRecorder()
     fwd_seed = PROBE_SEED + 1
 
-    # 三个版本：原版、A 组替换、B 组替换
-    out_orig = _run_forward_capture(learner, batches, cfg, workspace, device, rec, fwd_seed)
-    out_sA = _run_forward_capture(
+    # 三个版本：原版、A 组替换、B 组替换（同时捕获模型输入和输出）
+    inp_orig, logit_orig = _run_forward_capture(learner, batches, cfg, workspace, device, rec, fwd_seed)
+    inp_sA, logit_sA = _run_forward_capture(
         learner,
         _swap_half(batches, masks_a, cls_idx, np.random.default_rng(PROBE_SEED + 2)),
         cfg, workspace, device, rec, fwd_seed,
     )
-    out_sB = _run_forward_capture(
+    inp_sB, logit_sB = _run_forward_capture(
         learner,
         _swap_half(batches, masks_b, cls_idx, np.random.default_rng(PROBE_SEED + 3)),
         cfg, workspace, device, rec, fwd_seed,
     )
 
-    # 判定：某行同时受两组替换影响 → 该行依赖了多个样本
-    N = out_orig.size(0)
-    fo = out_orig.view(N, -1)
-    fa = out_sA.view(N, -1)
-    fb = out_sB.view(N, -1)
-    da = (fo - fa).abs().max(dim=1).values > PROBE_TOLERANCE
-    db = (fo - fb).abs().max(dim=1).values > PROBE_TOLERANCE
-    cross = da & db
+    N = inp_orig.size(0)
+
+    # 输入层检测（原有）：捕获输入空间的跨样本操作（MixUp、CutMix 等）
+    fi = inp_orig.view(N, -1)
+    fi_a = inp_sA.view(N, -1)
+    fi_b = inp_sB.view(N, -1)
+    da_inp = (fi - fi_a).abs().max(dim=1).values > PROBE_TOLERANCE
+    db_inp = (fi - fi_b).abs().max(dim=1).values > PROBE_TOLERANCE
+    cross_inp = da_inp & db_inp
+
+    # 输出层检测（新增）：捕获模型内部的跨样本操作（embedding 空间混合等）
+    fo = logit_orig.view(N, -1)
+    fo_a = logit_sA.view(N, -1)
+    fo_b = logit_sB.view(N, -1)
+    da_out = (fo - fo_a).abs().max(dim=1).values > PROBE_TOLERANCE
+    db_out = (fo - fo_b).abs().max(dim=1).values > PROBE_TOLERANCE
+    cross_out = da_out & db_out
+
+    # 任一层检测到跨样本依赖即违规
+    cross = cross_inp | cross_out
     n_cross = int(cross.sum())
+    n_cross_inp = int(cross_inp.sum())
+    n_cross_out = int(cross_out.sum())
 
     return {
         "pass": n_cross == 0,
         "cross_rows": n_cross,
+        "cross_rows_input": n_cross_inp,
+        "cross_rows_output": n_cross_out,
         "total_rows": N,
-        "changed_a": int(da.sum()),
-        "changed_b": int(db.sum()),
+        "changed_a_input": int(da_inp.sum()),
+        "changed_b_input": int(db_inp.sum()),
+        "changed_a_output": int(da_out.sum()),
+        "changed_b_output": int(db_out.sum()),
         "tolerance": PROBE_TOLERANCE,
         "n_batches": len(batches),
         "batch_size": batches[0][0].size(0),

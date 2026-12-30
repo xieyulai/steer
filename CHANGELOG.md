@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [4.3.2] - 2026-12-30
+
+### Fixed
+
+- fix(sample-boundary): 探针同时检测模型输入和输出的跨样本依赖——覆盖 embedding 空间混合等模型内部操作（输入层探针无法捕获的场景）
+- 探针返回值新增 cross_rows_input / cross_rows_output 分层报告
+
 ## [4.3.1] - 2026-12-29
 
 ### Fixed
